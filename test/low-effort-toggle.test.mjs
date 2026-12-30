@@ -157,8 +157,8 @@ test("the 验证 tab defaults to user-selected effort while clearly recommending
   assert.match(client, /data-genn-low-effort-card/);
   assert.match(client, /data-genn-low-default/);
   assert.match(client, /writeSettings\(\{ lowDefault: next \}/);
-  assert.match(client, /已取消锁定 Low/);
-  assert.match(client, /推荐.*Low/);
+  assert.match(client, /跟随界面/);
+  assert.match(client, /推荐 Low/);
 });
 
 test("host patches #91 and #94 unpin legacy v3.1.6 Low locks and leave fresh DSH untouched", async () => {
@@ -394,7 +394,8 @@ test("legacy v3.1.6 settings file with global scope & lowDefault:true migrates c
     assert.equal(parsed.status, 200);
     assert.equal(parsed.scope.scope, "local");
     assert.equal(parsed.scope.lowDefault, false);
-    assert.equal(parsed.scope.version, "3.1.7");
+    const pkgVersion = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
+    assert.equal(parsed.scope.version, pkgVersion);
     assert.equal(parsed.cot.effort, "auto");
     assert.equal(parsed.cot.initialLow, false);
   } finally {

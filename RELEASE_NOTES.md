@@ -1,3 +1,65 @@
+# v3.2.1 — 本地安装与一键脚本体验专项修复（零依赖直装兜底 · 纯 ASCII 免 BOM · 双格式离线包）
+
+- **根治 Windows PowerShell 5.1 编码与 `irm | iex` 两难崩溃**：
+  - `install.ps1`、`uninstall.ps1`、`recover-dsh.ps1` 及全部 `.bat` 启动器重写为 **100% 纯 7-bit ASCII（无 UTF-8 BOM）**，运行时还原中文提示：既彻底消除 `irm .../install.ps1 | iex` 的首字符 BOM 报错（无需再带 `.TrimStart([char]0xFEFF)`），也彻底根治无 BOM 源码在中文 Windows（CP936/GBK）下触发的 `ParserError` 语法解析崩溃；`iex` 模式下结束或报错不再强关用户当前 PowerShell 窗口。
+- **修复 Issue #54（`pnpm.ps1` 脚本执行策略拦截）与无 `pnpm`/离线直装兜底**：
+  - 安装与卸载脚本显式规避 `pnpm.ps1` / `dsh.ps1` 包装脚本（仅解析内置 `node.exe + pnpm.mjs` 或 `.exe`/`.cmd`/`.bat`），在 Windows 默认 `Restricted` 执行策略下不再触发 `PSSecurityException`；
+  - **新增内置零依赖直装降级（Windows / macOS / Linux / 内置在线更新器四端同步）**：当全新安装的 DSH 尚未拉取内置 `dsh-primary-runtime`、本机无 `pnpm`、处于离线内网、中文用户名路径触发旧版 `pnpm` 报错或其它插件残留失效本地依赖时，自动降级为直接写入并校验 `plugins/dsh-infinite-gen-n`、`profiles/<profile>/node_modules/dsh-infinite-gen-n` 与 `profiles/<profile>/package.json`（严格保持单元素 `dsh.profile.bundles` 为 JSON 数组）。
+- **双击 `.bat`、离线包与文件锁全面加固**：
+  - 新增纯英文文件名启动器 `install.bat`、`uninstall.bat`、`recover-dsh.bat`（与 `一键安装.bat` 等并存，规避老旧解压软件中文文件名乱码）；未解压直接在压缩包预览窗双击时明确提示「请先完整解压」，以管理员运行时报错也会暂停保留窗口；
+  - `-LocalZip`（Windows）与 `-f`（macOS/Linux）同时支持 **`.zip`（含文件名带 `[1]` 方括号）、`.tgz`、`.tar.gz` 与已解压文件夹**；
+  - 支持首次尚未打开过的全新 DSH 自动初始化 `DSH_HOME` 与 `profiles/desktop/package.json`，支持非破坏式 5 次重试覆盖写入、`.pnpm` 过期软链接/Junction 安全解绑替换、只读属性自动清理与在已安装目录内自卸载自动释放 CWD；
+  - 新增 `.gitattributes` 锁定 `.sh` LF 行尾，新增 `scripts/run-tests.mjs` 修复 Windows Node 20 CI `node --test` 通配符报错，并新增 `test/installer-scripts.test.mjs` 端到端回归测试。
+
+---
+
+# v3.2.0 — DSH 0.4.0-rc.2 适配、极简布局重构与核心模块化治理
+
+- **合入 PR #55（`@ki11a-Conton`）与 PR #61（`@xiululu1110`），全面适配 DeepSeek Harness `0.4.0-rc.1 ~ 0.4.0-rc.2`**：
+  - `#19` 新增 `pruneContent(blocks, limits)` / `resolveConfig(limits)` 匹配并保留旧版兼容；
+  - `#60` 补充 `0.4.0-rc.1/rc.2` `dsh-sandbox` `ESCALATION_SCHEMA_FIELDS.program` 与 `dsh-tool-registry-ptc/lib/types/ptc.js` 覆盖；
+  - 新增 `test/dsh-040-rc1-compat.test.mjs` 与 `test/dsh-040-rc2-compat.test.mjs` 回归测试。
+- **插件界面极简布局重构（`Let the layout do the explaining`）**：
+  - 输入框状态胶囊精简为 `无限N代 · 当前预设` / `无限N代 · 全部会话`（以及 `无限N代 · 未启用` / `无限N代 · 补丁待更新`）；
+  - 「破甲层」「验证」「技能库」「更新」四页签去掉冗长副文本说明，采用 4 列宿主补丁数字矩阵、左右对齐分段开关、3×2 实时遥测指标格与右上角「复制诊断」按钮。
+- **技术债清理与 macOS `#28` 根治**：
+  - 将 `lib/host-patch/core.js`（原 8,900+ 行）拆分为 `syntax-gate.js`（含 `.pnpm` 只读文件 `chmod` 恢复与符号链接解析）、`yaml-persona.js` 与 `patches/*` 子模块；
+  - 修复 macOS `findAiBaseDesktop()` 路径与 `refreshStaleBaksForUpgrade()` 漏扫 `.pnpm/pi-ai` 旧 `.bak` 问题，增强 `#47/#49/#57` 抗打包正则兜底；
+  - 新增 `lib/meta.js`（单一元数据真源，QQ 交流群更新为 `1101555863`）、`lib/diag-log.js`（环形诊断日志 + `/genn/diag` 路由）、`lib/fusion-tools.js`、`scripts/syntax-check.mjs`（97 文件全量校验）与 GitHub Actions CI。
+- 全量测试：**108 项测试 107 pass / 0 fail / 1 skip**。
+
+---
+
+# v3.1.9 — 提示词缓存稳定化、修复 #28/#41/#46、启动防变砖与界面体验升级
+
+- **合并 PR #50（`@wasd9191`）并顺手修正 `ASAR_SWAP_PS1` 重试强杀 PID 参数**：
+  - **提示词字节规范化（稳住前缀缓存）**：新增 `lib/prompt-canonical.js`，统一所有提示词与技能文本读取为无 BOM + LF；消除 Windows CRLF 打包导致的无意义「系统提示词更新」与未缓存 Token 损耗（零语义改动）。
+  - **修复 Issue #46**：`index.js` 中 T4 证据链确认语落盘 `role` 由非法 `"assistant"` 改为 `"user"`，解决会话重开报 `corrupt (message must have role "user")` 的损坏问题。
+  - **修复 Issue #41**：`lib/host-patch/continue-retry.js` 续跑消息 `source.kind` 统一为 `"plugin:dsh-infinite-gen-n"`，修复 `format v4 message requires a producer-owned source kind`。
+  - **修复 Issue #28（macOS `#47/#49/#57`）**：`lib/host-patch/core.js` 补全 `openai-responses-shared.js` 的 `instructionRole` 匹配规则，并扩展 `.pnpm` 与嵌套 `node_modules` 的 `pi-ai` 扫描路径。
+  - **启动防变砖三保险 + 独立救砖工具**：
+    - `core.js` 新增 `validateJavaScriptSyntax()`（`.mjs`/`.cjs` 双探针语法门禁），任一宿主 JS 文件补丁校验失败即**整批自动回滚**；多宿主按宿主隔离异常；
+    - `index.js` 与 `client.js` 入口 `apply()` 均增加 `fail-open` 兜底，插件自身异常绝不拖死 DSH 启动；
+    - 新增 `一键恢复DSH.bat` 与 `recover-dsh.ps1`，可在 DSH 无法启动时脱离宿主从 `app.asar.bak` 无损还原并保留会话与凭据。
+  - **Windows 重启加速**：移除废弃的同步 `cscript` 探测，`/genn/armor` 响应 `finish` 后立即交接重启；并修正 `ASAR_SWAP_PS1` 等待循环中 `$alive` PID 数组的 `Stop-Process -Id $p` 传参。
+  - **界面升级与「验证」页即时反馈**：工作台切换为宿主语义 Token + Apple HIG 风格 + 键盘无障碍支持；点击模式/范围/思考档/降 Off 按钮立即乐观更新选中态，不再干等 4 秒轮询（后端失败自动回滚）。
+- 版本号：`3.1.9`。
+
+---
+
+# v3.1.8 — 修复 Windows 官方更新 CWD 自锁（0.4.0-alpha.1 → alpha.2）并更新交流群
+
+- **合并 PR #48（`@wasd9191`）：彻底解除 Windows 官方更新接管的 CWD 自锁（WinError 32）并加固安装器选择**：
+  - `lib/host-patch/official-update.wscript`：在结束 DSH 进程与拉起官方安装器之前，先将 `wscript` 的 `CurrentDirectory` 切至用户 `TEMP` 目录（带路径安全校验与纯 ASCII 门禁），彻底解决 `0.4.0-alpha.1 → 0.4.0-alpha.2` 在清理全部进程后仍因安装目录被 CWD 占用而触发 `MoveFileExW` `WinError 32` 回滚的问题；对已安装用户无需重打宿主即在下一次官方更新生效。
+  - `lib/host-patch/core.js`：Patch `#45` 交接 `spawn("cmd.exe", ...)` 显式指定中性工作目录 `cwd: process.env.TEMP || "."`，并校验 `update-info.json` 的 `fileName`（禁止 `/`、`\`、`..`，必须以 `.exe` 结尾，异常时回退到缓存根目录 `installer.exe`）。
+  - 新增幂等迁移 Patch `#95`（`OFFICIAL_UPDATE_HANDOFF_NEUTRAL_CWD`），在老用户已打过 `#45` 的 `main.js` 上原地平滑升级文件名校验与中性 `cwd`，不重复注入函数。
+  - 新增 `test/official-update-cwd-hardening.test.mjs` 回归测试（覆盖 ASCII 门禁、CWD 切换顺序、新鲜安装 `#45` 与旧宿主 `#95` 迁移幂等性）。
+- **社区交流群更新**：同步更新文档、面板、日志与 `llms.txt` 中的 QQ 交流群号为 `636681525`。
+- **零提示词与预设改动**：主提示词（`N3.6 白 无限（推荐模式）` 等 5 档预设）、流式拦截器与思考强度策略均与 `v3.1.7` 保持一致。
+- 版本号：`3.1.8`。
+
+---
+
 # v3.1.7 — 取消锁定 Low 思考档、默认仅当前预设生效，并兼容 DeepSeek Harness 0.4.0-alpha.1
 
 - **全面取消默认锁定 / 强制切换 `Low` 思考档**：
